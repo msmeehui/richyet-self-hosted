@@ -80,6 +80,9 @@ h1 { font-size: 2.125rem; font-weight: 570; line-height: 1.2; letter-spacing: -1
 .summary-market-state { margin: 0; color: var(--muted); font-size: 1.125rem; font-weight: 450; line-height: 1.35; }
 .summary-caption { grid-column: 1 / -1; margin-top: 0; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.9375rem; }
 .summary-value { grid-column: 2; grid-row: 1; text-align: right; min-width: 0; }
+.value-controls { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.value-controls .icon-button { flex: none; }
+.value-controls [data-amounts-hidden="true"] #eye-slash { display: none; }
 .value-number { font-size: 1.625rem; line-height: 1.35; font-weight: 470; letter-spacing: -1.4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .summary-value .muted { font-size: 0.9375rem; margin-top: 5px; }
 

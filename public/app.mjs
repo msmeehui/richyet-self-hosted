@@ -40,6 +40,12 @@ const wholeEuros = (value, signed=false) => formatMoney(value, reportingCurrency
 const signClass = n => n == null || n === 0 ? 'neutral' : n > 0 ? 'positive' : 'negative';
 const STORAGE_KEY = 'richyet.fictional-preview.v1';
 const demoMode = new URLSearchParams(location.search).get('demo') === '1';
+const amountsKey = 'richyet.hide-amounts.' + (demoMode ? 'demo' : 'portfolio');
+let amountsHidden = false;
+function readAmountVisibility() {
+  try { amountsHidden = sessionStorage.getItem(amountsKey) === '1'; } catch {}
+}
+readAmountVisibility();
 const client = new PortfolioClient({instrumentIds: demoInstruments.map(i => i.id)});
 let dataMode = demoMode ? 'fictional' : null;
 let instruments = demoMode ? demoInstruments : [], quotes = demoMode ? demoQuotes : {};
@@ -573,8 +579,16 @@ function detailGroups(h,i,q,c,latest,share,waitingForCurrentSession) {
   const gainNote = showPurchase && comparison.excludesCurrencyChanges ? estimateButton(h.id)
     : amount == null ? `<p class="date-note">${missingCost ? i.currency === 'EUR' ? 'Add your average purchase price to see this result.' : 'Add your average purchase price or original cost in euros to see this result.' : showPurchase ? 'Waiting for valuation data.' : waitingForCurrentSession ? 'Waiting for today’s price and comparison.' : 'Waiting for daily comparison data.'}</p>` : '';
   const purchaseEstimate = !showPurchase && comparison.estimated ? `<div class="detail-estimate"><span>Since-purchase change</span>${estimateButton(h.id)}</div>` : '';
-  return `<div class="detail-group"><h3>Your holding</h3>${detailLine('Units',formatQuantity(h.quantity))}${detailLine('Price',i.currency ? formatMoney(q.price == null ? null : Number(q.price),i.currency) : '—')}${detailLine('Value',formatMoney(c.value,reportingCurrency))}${detailLine('Share of portfolio',formatPercent(share,{signed:false}))}${detailLine('Average purchase price',i.currency ? formatMoney(h.averageCost == null ? null : Number(h.averageCost),i.currency) : '—')}${purchaseEstimate}</div>
-      <div class="detail-group${showPurchase ? '' : ' latest-comparison'}"><h3>${gainHeading}</h3>${detailLine('Amount',formatMoney(amount,currency,{signed:true}),signClass(amount))}${detailLine('Percentage',formatPercent(percentage),signClass(percentage))}${gainNote}</div>`;
+  const holdingDetails = [
+    amountsHidden ? '' : detailLine('Units',formatQuantity(h.quantity)),
+    detailLine('Price',i.currency ? formatMoney(q.price == null ? null : Number(q.price),i.currency) : '—'),
+    amountsHidden ? '' : detailLine('Value',formatMoney(c.value,reportingCurrency)),
+    detailLine('Share of portfolio',formatPercent(share,{signed:false})),
+    amountsHidden ? '' : detailLine('Average purchase price',i.currency ? formatMoney(h.averageCost == null ? null : Number(h.averageCost),i.currency) : '—'),
+  ].join('');
+  const cashChange = amountsHidden ? '' : detailLine('Amount',formatMoney(amount,currency,{signed:true}),signClass(amount));
+  return `<div class="detail-group"><h3>Your holding</h3>${holdingDetails}${purchaseEstimate}</div>
+      <div class="detail-group${showPurchase ? '' : ' latest-comparison'}"><h3>${gainHeading}</h3>${cashChange}${detailLine('Percentage',formatPercent(percentage),signClass(percentage))}${gainNote}</div>`;
 }
 function renderDetails(h,i,q,c,latest,share,waitingForCurrentSession) {
   const messages = dataMode === 'live' ? holdingDataMessages(i,q,c,issuesFor(i),reportingContext().nowMs,{suppressFreshness:period === 'purchase'}) : [];
@@ -597,7 +611,8 @@ function rowChangeContent(h,i,c,latest,awaitingUpdate) {
   }
   const comparison = purchaseComparison(h,i,c), purchase = period === 'purchase';
   const amount = purchase ? comparison.amount : latest.change, percentage = purchase ? comparison.percentage : latest.changePercent;
-  return `<span class="change-percent">${esc(formatPercent(percentage))}</span><span class="change-amount">${esc(formatMoney(amount,purchase ? comparison.currency : reportingCurrency,{signed:true,fractionDigits:0}))}</span>`;
+  const cashChange = amountsHidden ? '' : `<span class="change-amount">${esc(formatMoney(amount,purchase ? comparison.currency : reportingCurrency,{signed:true,fractionDigits:0}))}</span>`;
+  return `<span class="change-percent">${esc(formatPercent(percentage))}</span>${cashChange}`;
 }
 function portfolioSharesAvailable(total,calculations) {
   return total.completeValue && Number.isFinite(total.value) && total.value > 0
@@ -643,11 +658,18 @@ function renderSummary(total,entries,now=Date.now()) {
   const cls = signClass(amount);
   $('summary-change').setAttribute('aria-label',sincePurchase ? `${estimated ? 'Estimated portfolio' : 'Portfolio'} change since purchase` : `${partial ? 'Partial contribution' : 'Contribution'} to the portfolio from ${effectiveMode === 'active' ? 'open-market' : 'all'} holdings`);
   $('summary-change').hidden = empty;
-  $('summary-change').innerHTML = empty ? '' : `${marketState ? `<p class="summary-market-state">${esc(marketState)}</p>` : `<div class="summary-numbers"><p class="summary-percent ${cls}">${esc(formatPercent(complete ? percentage : null))}</p><p class="summary-amount ${cls}">${esc(wholeEuros(complete ? amount : null,true))}</p></div>`}${estimated ? estimateButton() : ''}${dataIssues.length ? `<button id="show-coverage" class="coverage-button" type="button" aria-haspopup="dialog" aria-controls="coverage-dialog">Data issue</button>` : ''}`;
+  const cashChange = amountsHidden ? '' : `<p class="summary-amount ${cls}">${esc(wholeEuros(complete ? amount : null,true))}</p>`;
+  $('summary-change').innerHTML = empty ? '' : `${marketState ? `<p class="summary-market-state">${esc(marketState)}</p>` : `<div class="summary-numbers"><p class="summary-percent ${cls}">${esc(formatPercent(complete ? percentage : null))}</p>${cashChange}</div>`}${estimated ? estimateButton() : ''}${dataIssues.length ? `<button id="show-coverage" class="coverage-button" type="button" aria-haspopup="dialog" aria-controls="coverage-dialog">Data issue</button>` : ''}`;
   $('portfolio-screen').dataset.comparisonMode = period;
-  $('portfolio-value').textContent = wholeEuros(total.value);
-  $('value-caption').textContent = total.completeValue ? '' : `Known subtotal ${wholeEuros(total.knownValue)}`;
-  $('value-caption').hidden = total.completeValue || total.knownValue == null;
+  $('portfolio-value').textContent = amountsHidden ? '••••' : wholeEuros(total.value);
+  $('portfolio-value').setAttribute('aria-hidden',String(amountsHidden));
+  const toggle = $('toggle-amounts');
+  toggle.dataset.amountsHidden = String(amountsHidden);
+  toggle.title = amountsHidden ? 'Show portfolio amounts' : 'Hide portfolio amounts';
+  toggle.setAttribute('aria-label',toggle.title);
+  const showSubtotal = !amountsHidden && !total.completeValue && total.knownValue != null;
+  $('value-caption').textContent = showSubtotal ? `Known subtotal ${wholeEuros(total.knownValue)}` : '';
+  $('value-caption').hidden = !showSubtotal;
   $('period-switch').hidden = holdings.length === 0;
   $('active-filter').hidden = holdings.length === 0 || sincePurchase;
   $('active-filter-choice').hidden = filter.kind !== 'checkbox';
@@ -684,6 +706,7 @@ function renderAtCurrentTime() {
   const byHolding = new Map(holdings.map((h,index)=>[h.id,calculations[index]]));
   renderSummary(total,entries,now);
   $('manage-list').textContent = managing ? 'Done' : 'Edit';
+  $('manage-list').hidden = amountsHidden;
   $('manage-list').setAttribute('aria-pressed',String(managing));
   $('manage-list').disabled = !holdings.length;
   $('portfolio-breakdown').hidden = managing || !holdings.length;
@@ -985,7 +1008,7 @@ function restorePortfolioView(view,restorePeriod=true) {
     period = comparisonModeForPreferences({mode:view.period === 'purchase' ? 'purchase' : 'latest',activeOnly});
     saveComparisonPreferences();
   }
-  managing = Boolean(view.managing) && holdings.length > 0;
+  managing = !amountsHidden && Boolean(view.managing) && holdings.length > 0;
   expandedId = holdings.some(h=>h.id===view.expandedId) ? view.expandedId : null;
   lastOpenerId = typeof view.opener === 'string' ? view.opener : 'manage-list';
 }
@@ -1058,9 +1081,9 @@ function applyRoute(initial=false) {
   $('auth-screen').hidden = true;
   $('open-about').hidden = false;
   const edit = /^#edit\/([\w-]{1,60})$/.exec(location.hash);
-  const editing = edit && holdings.some(h=>h.id===edit[1]);
+  const editing = !amountsHidden && edit && holdings.some(h=>h.id===edit[1]);
   const route = location.hash === '#add' ? 'add' : editing ? `edit/${edit[1]}` : 'portfolio';
-  const invalidEdit = location.hash.startsWith('#edit') && !editing;
+  const invalidEdit = !amountsHidden && location.hash.startsWith('#edit') && !editing;
   if (route === 'portfolio' && location.hash) history.replaceState(history.state,'',location.pathname+location.search);
   if (screen === route && !initial) return;
   screen=route;
@@ -1129,12 +1152,46 @@ function readField(id,allowZero,optional=false) {
   }
 }
 
+function revealExpandedHolding(id) {
+  const card = $('details-'+id)?.parentElement;
+  if (!card) return;
+  const rect = card.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const viewportTop = viewport?.offsetTop ?? 0;
+  const top = viewportTop + 8;
+  const bottom = viewportTop + (viewport?.height ?? window.innerHeight) - 8;
+  let distance = 0;
+  if (rect.height <= bottom - top) {
+    if (rect.top < top) distance = rect.top - top;
+    else if (rect.bottom > bottom) distance = rect.bottom - bottom;
+  } else {
+    // On short screens keep the heading and first two detail lines together.
+    const firstLines = card.querySelector('.detail-group .detail-line:nth-of-type(2)');
+    if (rect.top < top || firstLines.getBoundingClientRect().bottom > bottom) distance = rect.top - top;
+  }
+  if (Math.abs(distance) >= 1) window.scrollBy({top:distance,behavior:'instant'});
+}
+
+$('toggle-amounts').addEventListener('click',()=>{
+  amountsHidden = !amountsHidden;
+  try { sessionStorage.setItem(amountsKey,amountsHidden ? '1' : '0'); } catch {}
+  if (amountsHidden) {
+    managing = false;
+    $('investment-form').reset();
+  }
+  render();
+});
 $('holdings-list').addEventListener('click',event=>{
   if (Date.now()<suppressClickUntil && event.detail!==0) {event.preventDefault();return;}
   const button=event.target.closest('button'); if(!button) return;
   const id=button.dataset.id;
   if(button.dataset.estimate) explainEstimate(button,event.detail > 0);
-  else if(button.classList.contains('holding-toggle')) {expandedId=expandedId===id?null:id; render(); $('toggle-'+id)?.focus({preventScroll:true});}
+  else if(button.classList.contains('holding-toggle')) {
+    expandedId = expandedId === id ? null : id;
+    render();
+    $('toggle-'+id)?.focus({preventScroll:true});
+    if (expandedId) revealExpandedHolding(id);
+  }
   else if(button.classList.contains('edit-holding')) openForm(id,button.id);
   else if(button.classList.contains('drag-handle')) openReorder(id);
   else if(button.classList.contains('remove-button')) remove(id);
@@ -1378,6 +1435,20 @@ document.querySelector('.skip-link').addEventListener('click',event=>{event.prev
 window.addEventListener('popstate',handleNavigation);
 window.addEventListener('hashchange',handleNavigation);
 window.addEventListener('pageshow',event=>{
+  if (event.persisted) {
+    const previous = amountsHidden;
+    readAmountVisibility();
+    if (previous !== amountsHidden && ready) {
+      if (amountsHidden) {
+        managing = false;
+        if (editingId) {
+          $('investment-form').reset();
+          applyRoute();
+        }
+      }
+      render();
+    }
+  }
   if (event.persisted && !ready) {if (!demoMode) void startPrivate();}
   else if (event.persisted && demoMode) {holdings=loadHoldings(); screen=null; render(); applyRoute();}
   else queueForegroundMarketRefresh();

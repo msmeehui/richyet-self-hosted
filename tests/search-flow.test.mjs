@@ -152,6 +152,31 @@ test('live Add keeps search, preparation and personal entry in separate cancella
         assert.equal(get('period-switch').hidden,true);assert.equal(get('summary-status').hidden,true);
       }
     });
+    await t.test('hidden portfolio amounts stay private when open details and comparison results refresh',async()=>{
+      catalogueItems=[old];
+      savedHoldings=[{id:'privacy-holding',instrumentId:old.id,quantity:'37',averageCost:'81',eurCost:null}];
+      get('reload-portfolio').emit('click');await settle();
+      const total=get('portfolio-value').textContent;
+      const toggle={dataset:{id:'privacy-holding'},closest(){return this;},classList:{contains:kind=>kind==='holding-toggle'}};
+      get('holdings-list').emit('click',{target:toggle});
+      const eye=get('toggle-amounts');
+      eye.emit('click');
+      for (const mode of ['purchase','all']) {
+        selectView(mode);
+        assert.equal(get('portfolio-value').textContent,'••••');
+        assert.equal(get('value-caption').textContent,'');
+        assert.equal(get('manage-list').hidden,true);
+        assert.doesNotMatch(get('summary-change').innerHTML,/summary-amount/);
+        assert.doesNotMatch(get('holdings-list').innerHTML,/change-amount|>(?:Units|Value|Average purchase price|Amount)</);
+        assert.match(get('holdings-list').innerHTML,/>Price</);
+        assert.match(get('holdings-list').innerHTML,/>Share of portfolio</);
+      }
+      eye.emit('click');
+      assert.equal(get('portfolio-value').textContent,total);
+      assert.match(get('holdings-list').innerHTML,/>Units<\/span><strong[^>]*>37</);
+      assert.equal(get('manage-list').hidden,false);
+      savedHoldings=[];get('reload-portfolio').emit('click');await settle();
+    });
     await t.test('breakdown replaces tile bars, uses full current values in every mode and leaves holdings untouched',async()=>{
       const usd={...listing('weight-usd','Fictional Dollar <img src=x onerror=alert(1)> & Shares'),currency:'USD',type:'Stock'};
       catalogueItems=[old,usd];quoteOverrides={[old.id]:{price:'100'},[usd.id]:{price:'100',fx:'0.5'}};

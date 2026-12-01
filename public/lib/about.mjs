@@ -8,6 +8,7 @@ export const aboutContent = `
       <summary><span>How to read your portfolio</span><span class="about-section-chevron" aria-hidden="true"></span></summary>
       <div class="about-section-body">
         <h3>Your portfolio</h3>
+        <p>Tap the eye beside your portfolio value to hide personal amounts while showing someone your portfolio. You can still see quoted prices, percentage changes and each holding’s share. Tap the eye again to show amounts and edit holdings. Your choice lasts through refreshes in this tab.</p>
         <p>Choose EUR, USD or GBP under Portfolio currency in your account menu. Choose Dutch (1.234,56) or English (1,234.56) under Number format; this also sets how you enter amounts. Quoted prices keep their original currency. Open Portfolio breakdown below the list to see each investment’s share of the whole portfolio, or expand an investment for its individual share.</p>
         <h3>Latest change</h3>
         <p>Each investment is compared with its preceding closing price or fund valuation, including currency changes. Investments can use different dates, so this is not a single calendar-day return.</p>
@@ -63,6 +64,8 @@ export const aboutContent = `
     <details class="about-section" name="richyet-about">
       <summary><span>Changelog</span><span class="about-section-chevron" aria-hidden="true"></span></summary>
       <div class="about-section-body about-changelog">
+        <h3>1 December 2026 · Hide portfolio amounts</h3>
+        <p>Use the eye beside your total to hide amounts and units. Opening a holding near the bottom of the screen now brings its details into view.</p>
         <h3>10 November 2026 · Keep open holdings visible during delays</h3>
         <p>Open markets only keeps waiting holdings visible while data arrives. Earlier changes are excluded until today’s comparison is ready.</p>
         <h3>21 October 2026 · Clearer display and personal formatting</h3>
