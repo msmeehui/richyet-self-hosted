@@ -313,15 +313,21 @@ final class EuronextProviders
     private static function status(string $date,int $trade,int $now,string $zone):string
     {
         $local=self::local($now,$zone);$today=$local->format('Y-m-d');$time=$local->format('H:i:s');
-        if((MarketCalendars::day((string)array_search($zone,self::ZONES,true),$today)['hoursKnown']??false)===false)return 'stale';
-        $open=self::normalDate($today,$zone)&&$time>='09:20:00'&&$time<'17:45:00';
+        $mic=(string)array_search($zone,self::ZONES,true);
+        $todaySession=MarketCalendars::day($mic,$today);
+        $normalToday=self::normalDate($today,$zone);
+        // A published half-day is a real trading session even when this trade
+        // adapter cannot validate its prices. Do not present older data as current.
+        if(!($todaySession['hoursKnown']??false)||($todaySession['isSession']&&!$normalToday))return 'stale';
+        $open=$normalToday&&$time>='09:20:00'&&$time<'17:45:00';
         $expected=$local;
-        if(!self::normalDate($today,$zone)||$time<'09:20:00'){
+        if(!$normalToday||$time<'09:20:00'){
             do{
                 $expected=$expected->modify('-1 day');
-                // An unverified half-day traded; it is not a holiday to skip.
-                if((MarketCalendars::day((string)array_search($zone,self::ZONES,true),$expected->format('Y-m-d'))['hoursKnown']??false)===false)return 'stale';
-            }while($expected->format('Y-m-d')>='2026-08-03'&&!self::normalDate($expected->format('Y-m-d'),$zone));
+                $previousSession=MarketCalendars::day($mic,$expected->format('Y-m-d'));
+                if(!($previousSession['hoursKnown']??false))return 'stale';
+            }while($expected->format('Y-m-d')>='2026-08-03'&&!$previousSession['isSession']);
+            if(!self::normalDate($expected->format('Y-m-d'),$zone))return 'stale';
         }
         $sessionEnd=(new \DateTimeImmutable($date.'T17:30:00',new \DateTimeZone($zone)))->getTimestamp();
         $ageAt=$open?min($now,$sessionEnd):$sessionEnd;

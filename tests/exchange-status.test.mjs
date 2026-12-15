@@ -84,7 +84,7 @@ test('weekends, venue holidays and local-date rollover are distinct from old quo
 });
 
 test('unreviewed special sessions and dates do not produce a Closed claim',()=>{
-  for (const day of ['2026-12-24','2026-12-31']) for (const hour of ['02','12','21'])
+  for (const day of ['2027-12-24','2027-12-31']) for (const hour of ['02','12','21'])
     assert.equal(at(ams,`${day}T${hour}:00:00Z`),false);
   for (const hour of ['02','12','21']) assert.equal(at(xetra,`2027-12-30T${hour}:00:00Z`),false);
   for (const instrument of [us,ams,xetra]) for (const day of ['2025-10-11','2028-10-10'])

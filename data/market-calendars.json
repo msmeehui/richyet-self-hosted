@@ -1,15 +1,16 @@
 {
   "schemaVersion": 1,
-  "reviewedOn": "2026-11-23",
-  "reviewBy": "2026-12-15",
+  "reviewedOn": "2026-12-15",
+  "reviewBy": "2027-10-01",
   "sources": {
     "euronext": "https://www.euronext.com/en/trading/trading-hours-holidays",
     "xetra": "https://www.cashmarket.deutsche-boerse.com/cash-en/trading/trading-calendar-and-trading-hours",
     "nyse": "https://www.nyse.com/trade/hours-calendars",
-    "nasdaq": "https://www.nasdaqtrader.com/Trader.aspx?id=Calendar",
+    "nasdaq": "https://www.nasdaq.com/market-activity/stock-market-holiday-schedule",
     "alpaca": "https://docs.alpaca.markets/us/v1.4.2/reference/getcalendar-1",
     "cboe": "https://www.cboe.com/about/hours/",
     "euronext2027": "https://www.euronext.com/en/media/16439/download",
+    "euronextFinal2026": "https://www.euronext.com/media/16687/download",
     "xetraFinal2026": "https://www.cashmarket.deutsche-boerse.com/resource/blob/5673886/22764993c4b1617c5f465186066344e6/data/Final%20trading%20session%202026.pdf"
   },
   "calendars": {
@@ -70,11 +71,15 @@
             "05-01",
             "12-25"
           ],
-          "uncertainHours": [
-            "12-24",
-            "12-31"
-          ],
-          "earlyCloses": {}
+          "uncertainHours": [],
+          "earlyCloses": {
+            "12-24": 845,
+            "12-31": 845
+          },
+          "earlyApproxCloses": {
+            "12-24": 840,
+            "12-31": 840
+          }
         },
         "2027": {
           "closed": [
@@ -181,7 +186,8 @@
     "XNAS": {
       "calendar": "us",
       "years": [
-        "2026"
+        "2026",
+        "2027"
       ]
     },
     "BATS": {
@@ -287,8 +293,8 @@
     ]
   },
   "pending": [
-    "Euronext Amsterdam, Paris and Brussels half-day hours on 24 and 31 December 2026 and 2027 await the corresponding official year-end appendix; those sessions remain unconfirmed for clock-based labels and direct-price admission.",
-    "Nasdaq static 2027 dates and Cboe US-equities 26 November 2027 early-close hours remain unverified. Fresh, validated Alpaca date-specific calendar metadata may supply US session hours.",
+    "Euronext Amsterdam, Paris and Brussels half-day hours on 24 and 31 December 2027 await the corresponding official year-end appendix. The 2026 half-day hours are reviewed for display. The direct-price adapter remains limited to normal sessions.",
+    "Cboe US-equities 26 November 2027 early-close hours remain unverified. Fresh, validated Alpaca date-specific calendar metadata may supply US session hours.",
     "Xetra final-session hours on 30 December 2027 await the relevant year-end notice. The 2026 notice must not be extrapolated."
   ]
 }

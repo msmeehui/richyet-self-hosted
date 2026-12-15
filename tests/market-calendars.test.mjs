@@ -13,12 +13,16 @@ test('verified 2027 venue closures do not leak to unverified venues or years',()
   assert.equal(calendarDay('XETA','2027-12-27').isSession,true,'no invented observed Christmas holiday');
   assert.equal(calendarDay('XNYS','2027-06-18').isSession,false);
   assert.equal(calendarDay('XNYS','2027-11-26').closeMinute,780);
-  assert.equal(calendarDay('XNAS','2027-01-04'),null);
+  for(const day of ['2027-01-01','2027-03-26','2027-06-18','2027-07-05','2027-11-25','2027-12-24'])
+    assert.equal(calendarDay('XNAS',day).isSession,false);
+  assert.equal(state(us,'2027-11-26T17:59:59Z'),'open');
+  assert.equal(state(us,'2027-11-26T18:00:00Z'),'closed');
+  assert.equal(calendarDay('XNAS','2028-01-04'),null);
   for(const bad of ['2027-02-29','2028-01-04','not-a-date'])assert.equal(calendarDay('XETA',bad),null);
 });
 test('2027 exchange-local boundaries survive different US and European DST weeks',()=>{
   const nyse={...us,mic:'XNYS'};
-  for(const [i,before,open] of [[nyse,'2027-03-12T14:29:59Z','2027-03-12T14:30:00Z'],[nyse,'2027-03-15T13:29:59Z','2027-03-15T13:30:00Z'],[xetra,'2027-03-25T07:54:59Z','2027-03-25T07:55:00Z'],[xetra,'2027-03-30T06:54:59Z','2027-03-30T06:55:00Z'],[xetra,'2027-11-01T07:54:59Z','2027-11-01T07:55:00Z']]){
+  for(const [i,before,open] of [[us,'2027-03-12T14:29:59Z','2027-03-12T14:30:00Z'],[us,'2027-03-15T13:29:59Z','2027-03-15T13:30:00Z'],[xetra,'2027-03-25T07:54:59Z','2027-03-25T07:55:00Z'],[xetra,'2027-03-30T06:54:59Z','2027-03-30T06:55:00Z'],[xetra,'2027-11-01T07:54:59Z','2027-11-01T07:55:00Z']]){
     assert.equal(state(i,before),'closed');assert.equal(state(i,open),'open');
   }
   assert.equal(state(nyse,'2027-11-26T17:59:59Z'),'open');assert.equal(state(nyse,'2027-11-26T18:00:00Z'),'closed');
@@ -26,13 +30,14 @@ test('2027 exchange-local boundaries survive different US and European DST weeks
   assert.equal(approximateClosingInstant(xetra,'2027-03-30',Date.parse('2027-03-31T00:00:00Z')),'2027-03-30T15:35:00.000Z');
   assert.equal(approximateClosingInstant(xetra,'2027-12-30',Date.parse('2028-01-01T00:00:00Z')),null);
 });
-test('retained authenticated session dates extend NASDAQ without extra calendar requests',()=>{
+test('retained authenticated session dates overlay the reviewed Nasdaq calendar',()=>{
   const raw=calendar(),before=JSON.stringify(raw),q={sessionCalendar:raw};
   assert.equal(state(us,'2027-03-15T14:01:00Z',q),'open');
   assert.equal(state(us,'2027-03-15T20:00:00Z',q),'closed');
   assert.equal(state(us,'2027-03-16T16:00:00Z',q),'closed','absence inside successful complete calendar query is a closed day');
-  assert.equal(state(us,'2027-03-23T16:00:00Z',q),'unknown','not extrapolated beyond requested range or freshness');
-  assert.equal(state(us,'2027-03-15T14:01:00Z'),'unknown','older API responses remain compatible and safely unknown');
+  assert.equal(retainedUSSession(raw,'2027-03-23',Date.parse('2027-03-23T16:00:00Z')),null,'receipt not extrapolated beyond its range');
+  assert.equal(state(us,'2027-03-23T16:00:00Z',q),'open','reviewed static calendar covers an expired receipt');
+  assert.equal(state(us,'2027-03-16T16:00:00Z'),'open','older API responses use reviewed fallback');
   assert.equal(JSON.stringify(raw),before);
   assert.equal(retainedUSSession(raw,'2027-03-15',Date.parse('2027-03-15T13:59:59Z')),null,'future receipt not trusted');
   assert.equal(retainedUSSession(raw,'2027-03-15',Date.parse('2027-03-23T14:00:00Z')),null,'expired receipt not restamped');
@@ -61,8 +66,16 @@ test('Euronext 2027 dates keep distinct holidays, half-days and DST boundaries',
   for(const mic of ['XAMS','XPAR','XBRU']){
     for(const day of ['2027-01-01','2027-03-26','2027-03-29'])assert.equal(calendarDay(mic,day).isSession,false);
     for(const day of ['2027-05-03','2027-12-27','2027-12-28'])assert.equal(calendarDay(mic,day).isSession,true,'no foreign substitute holiday');
-    for(const day of ['2026-12-24','2026-12-31','2027-12-24','2027-12-31'])assert.equal(calendarDay(mic,day).hoursKnown,false);
+    for(const day of ['2027-12-24','2027-12-31'])assert.equal(calendarDay(mic,day).hoursKnown,false);
     const i={type:'Stock',currency:'EUR',mic,closeSchedule:mic==='XAMS'?'ams_j0_continuous_2026':mic==='XPAR'?'par_stock_continuous_2026':'bru_a0_continuous_2026',timeZone:mic==='XAMS'?'Europe/Amsterdam':mic==='XPAR'?'Europe/Paris':'Europe/Brussels'};
+    for(const day of ['2026-12-24','2026-12-31']){
+      assert.equal(state(i,day+'T07:59:59Z'),'closed');
+      assert.equal(state(i,day+'T08:00:00Z'),'open');
+      assert.equal(state(i,day+'T13:04:59Z'),'open');
+      assert.equal(state(i,day+'T13:05:00Z'),'closed');
+      assert.equal(approximateClosingInstant(i,day,Date.parse(day+'T12:59:59Z')),null);
+      assert.equal(approximateClosingInstant(i,day,Date.parse(day+'T13:05:00Z')),day+'T13:00:00.000Z');
+    }
     for(const [before,open] of [['2027-03-25T07:59:59Z','2027-03-25T08:00:00Z'],['2027-03-30T06:59:59Z','2027-03-30T07:00:00Z'],['2027-11-01T07:59:59Z','2027-11-01T08:00:00Z']]){
       assert.equal(state(i,before),'closed'); assert.equal(state(i,open),'open');
     }
@@ -74,7 +87,7 @@ test('Cboe verified dates do not borrow NYSE early-close hours',()=>{
   assert.equal(state(cboe,'2027-11-26T18:00:00Z'),'unknown');
   assert.equal(state({...us,mic:'XNYS'},'2027-11-26T18:00:00Z'),'closed');
   assert.equal(state(cboe,'2027-03-15T13:30:00Z'),'open');
-  assert.equal(state(us,'2027-03-15T13:30:00Z'),'unknown');
+  assert.equal(state(us,'2027-03-15T13:30:00Z'),'open');
 });
 test('Xetra 2026 final session separates closing call from approximate price time',()=>{
   assert.equal(state(xetra,'2026-12-30T12:59:59Z'),'open');

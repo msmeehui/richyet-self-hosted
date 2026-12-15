@@ -44,7 +44,8 @@ test('open selection respects exchange-local DST, holidays and verified early cl
   assert.equal(getExchangeSession(us,at('2026-11-27T17:59:59Z')).state,'open');
   assert.equal(getExchangeSession(us,at('2026-11-27T18:00:00Z')).state,'closed');
   assert.equal(getExchangeSession(ams,at('2026-12-25T12:00:00Z')).state,'closed');
-  assert.equal(getExchangeSession(ams,at('2026-12-24T12:00:00Z')).state,'unknown');
+  assert.equal(getExchangeSession(ams,at('2026-12-24T12:00:00Z')).state,'open');
+  assert.equal(getExchangeSession(ams,at('2026-12-24T13:05:00Z')).state,'closed');
 });
 
 test('Monday opening waits for an actual current-session price instead of reusing Friday movement',()=>{
